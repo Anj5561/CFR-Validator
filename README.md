@@ -44,44 +44,6 @@ If validation fails, Layer 2 produces a structured rejection with audit trail.
 - ✗ A replacement for PX4/ArduPilot
 - ✗ A guarantee that the physical aircraft will exactly follow predicted trajectory
 
-## Architecture
-
-```
-OPERATOR
-   │
-   ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│ LAYER 1                     │
-│ Semantic Interpretation     │
-│                             │
-│ NL → intent + parameters    │
-│       + constraints         │
-│       + confidence          │
-└──────────────────────────────┬──────────────────────────────┘
-               │
-               │ CFR
-               ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│ LAYER 2                     │
-│                             │
-│ Input validation            │
-│ State validation            │
-│ Model validation            │
-│ Simulation                  │
-│ Constraint evaluation       │
-│ Iterative refinement        │
-│ Final validation            │
-└──────────────────────────────┬──────────────────────────────┘
-               │
-        ┌──────┴──────┐
-        │             │
-        ▼             ▼
-       VMP        Rejection
-        │             │
-        ▼             ▼
-       L3            L1
-```
-
 ## Design Principles
 
 ### Fail Closed
@@ -183,10 +145,6 @@ docs/
   ASSUMPTIONS.md         - Implementation assumptions
   LIMITATIONS.md         - Known limitations
 ```
-
-## Implementation Status
-
-See `IMPLEMENTATION.md` for detailed progress tracking.
 
 ## License
 
