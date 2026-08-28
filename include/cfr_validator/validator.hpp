@@ -1,15 +1,15 @@
 /**
  * @file validator.hpp
- * @brief Main CFR validation orchestrator
+ * @brief Main CFR validation orchestrator (Layer 2)
  */
 
 #pragma once
 
 #include "types.hpp"
 #include "clock.hpp"
-
 #include <memory>
 #include <variant>
+#include <optional>
 
 namespace cfr_validator {
 
@@ -22,7 +22,10 @@ class AuditLogger;
 struct EnvironmentModel;
 
 /**
- * @brief Main CFR Validator
+ * @brief Main CFR Validator - orchestrates full validation pipeline
+ * 
+ * Invariant: No VMP is emitted unless candidate has passed EVERY mandatory check.
+ * Thread-safe: Each validation request is independently executable.
  */
 class CFRValidator {
 public:
@@ -36,6 +39,24 @@ public:
     
     ~CFRValidator();
     
+    /**
+     * @brief Validate a Command Flight Representation
+     * 
+     * Pipeline:
+     * 1. CFR schema validation
+     * 2. Confidence gate
+     * 3. Semantic completeness
+     * 4. Aircraft state validation & freshness
+     * 5. Aircraft model validation
+     * 6. Environment validation
+     * 7. Fast-forward simulation
+     * 8. Constraint evaluation
+     * 9. Iterative refinement (if needed)
+     * 10. Final validation
+     * 11. VMP or rejection production
+     * 
+     * @return Variant<ValidatedMissionPlan | ValidationRejection>
+     */
     std::variant<ValidatedMissionPlan, ValidationRejection> validate(
         const CommandFlightRepresentation& cfr,
         const AircraftState& state
@@ -64,6 +85,7 @@ private:
         std::uint64_t validation_start_time_ms;
     };
     
+    // Validation pipeline stages
     std::optional<ValidationRejection> validate_cfr_schema(const CommandFlightRepresentation& cfr);
     std::optional<ValidationRejection> validate_confidence_gate(const CommandFlightRepresentation& cfr);
     std::optional<ValidationRejection> validate_semantic_completeness(const CommandFlightRepresentation& cfr);

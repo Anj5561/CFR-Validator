@@ -10,47 +10,24 @@
 
 namespace cfr_validator {
 
-/**
- * @brief Abstract clock interface
- */
 class Clock {
 public:
     virtual ~Clock() = default;
     virtual std::uint64_t now_ms() const = 0;
-    
-    virtual std::uint64_t now_s() const {
-        return now_ms() / 1000;
-    }
+    virtual std::uint64_t now_s() const { return now_ms() / 1000; }
 };
 
-/**
- * @brief System clock implementation
- */
 class SystemClock final : public Clock {
 public:
     std::uint64_t now_ms() const override;
 };
 
-/**
- * @brief Test clock implementation
- */
 class TestClock final : public Clock {
 public:
-    explicit TestClock(std::uint64_t initial_ms = 0) 
-        : current_time_ms_(initial_ms) {}
-    
-    std::uint64_t now_ms() const override {
-        return current_time_ms_;
-    }
-    
-    void set_time(std::uint64_t time_ms) {
-        current_time_ms_ = time_ms;
-    }
-    
-    void advance(std::uint64_t delta_ms) {
-        current_time_ms_ += delta_ms;
-    }
-    
+    explicit TestClock(std::uint64_t initial_ms = 0) : current_time_ms_(initial_ms) {}
+    std::uint64_t now_ms() const override { return current_time_ms_; }
+    void set_time(std::uint64_t time_ms) { current_time_ms_ = time_ms; }
+    void advance(std::uint64_t delta_ms) { current_time_ms_ += delta_ms; }
 private:
     std::uint64_t current_time_ms_;
 };
