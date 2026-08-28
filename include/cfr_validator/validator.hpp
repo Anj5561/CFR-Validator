@@ -17,21 +17,23 @@
 #pragma once
 
 #include "types.hpp"
-#include "aircraft_state.hpp"
-#include "aircraft_model.hpp"
-#include "environment_model.hpp"
-#include "simulator.hpp"
-#include "constraint_engine.hpp"
-#include "refinement_engine.hpp"
-#include "vmp_builder.hpp"
-#include "audit_logger.hpp"
 #include "clock.hpp"
 
 #include <memory>
 #include <vector>
 #include <optional>
+#include <variant>
 
 namespace cfr_validator {
+
+// Forward declarations
+class AircraftStateValidator;
+class Simulator;
+class ConstraintEngine;
+class RefinementEngine;
+class VMPBuilder;
+class AuditLogger;
+struct EnvironmentModel;
 
 /**
  * @brief Main CFR Validator
@@ -53,6 +55,8 @@ public:
      * @param env_model Environment model (geofences, terrain, etc.)
      * @param clock Time interface (defaults to SystemClock)
      * @param logger Audit logger (optional)
+     * 
+     * @throws std::invalid_argument if config or models are invalid
      */
     CFRValidator(
         const Layer2Config& config,
@@ -61,6 +65,8 @@ public:
         std::shared_ptr<Clock> clock = nullptr,
         std::shared_ptr<AuditLogger> logger = nullptr
     );
+    
+    ~CFRValidator();
     
     /**
      * @brief Validate a Command Flight Representation
@@ -81,12 +87,17 @@ public:
      * 
      * @param cfr Command Flight Representation from Layer 1
      * @param state Current aircraft state
-     * @return Validated mission plan or rejection (never null)
+     * @return Variant containing either ValidatedMissionPlan or ValidationRejection
      * 
      * @throws std::invalid_argument if CFR or state is fundamentally malformed
      * 
      * Note: Some validation failures produce rejections, not exceptions.
      *       Only parse errors or missing critical dependencies throw.
+     * 
+     * CRITICAL INVARIANT:
+     * If ValidatedMissionPlan is returned, it has passed EVERY mandatory check.
+     * If ValidationRejection is returned, validation failed at some stage.
+     * Both outcomes are valid; never return nullptr or undefined state.
      */
     std::variant<ValidatedMissionPlan, ValidationRejection> validate(
         const CommandFlightRepresentation& cfr,
@@ -104,42 +115,121 @@ private:
     std::shared_ptr<AuditLogger> logger_;
     
     // Working components
+    std::unique_ptr<AircraftStateValidator> state_validator_;
     std::unique_ptr<Simulator> simulator_;
     std::unique_ptr<ConstraintEngine> constraint_engine_;
     std::unique_ptr<RefinementEngine> refinement_engine_;
     std::unique_ptr<VMPBuilder> vmp_builder_;
     
-    // Pipeline stages (private implementation)
+    // Internal context for a single validation request
     struct ValidationContext {
         CommandFlightRepresentation cfr;
+        CommandFlightRepresentation refined_cfr;  // May differ after refinement
         AircraftState state;
         std::vector<ConstraintResult> constraint_results;
         std::vector<RefinementIteration> refinement_history;
         std::vector<TrajectoryPoint> predicted_trajectory;
+        std::uint64_t validation_start_time_ms;
     };
     
-    // Validation stages
-    std::optional<ValidationRejection> validate_cfr_schema(const CommandFlightRepresentation& cfr);
-    std::optional<ValidationRejection> validate_confidence_gate(const CommandFlightRepresentation& cfr);
-    std::optional<ValidationRejection> validate_semantic_completeness(const CommandFlightRepresentation& cfr);
-    std::optional<ValidationRejection> validate_aircraft_state(const AircraftState& state);
-    std::optional<ValidationRejection> validate_state_freshness(const AircraftState& state);
-    std::optional<ValidationRejection> validate_aircraft_model(const CommandFlightRepresentation& cfr);
-    std::optional<ValidationRejection> validate_environment(const CommandFlightRepresentation& cfr);
+    // ========================================================================
+    // VALIDATION PIPELINE STAGES
+    // ========================================================================
     
-    // Core validation logic
+    /**
+     * @brief FR-01: Validate CFR schema and structure
+     * @return Rejection if invalid, nullopt if valid
+     */
+    std::optional<ValidationRejection> validate_cfr_schema(
+        const CommandFlightRepresentation& cfr
+    );
+    
+    /**
+     * @brief FR-02: Validate Layer 1 confidence
+     * @return Rejection if below threshold or clarification needed, nullopt if valid
+     */
+    std::optional<ValidationRejection> validate_confidence_gate(
+        const CommandFlightRepresentation& cfr
+    );
+    
+    /**
+     * @brief FR-03: Validate semantic completeness
+     * @return Rejection if required parameters missing, nullopt if valid
+     */
+    std::optional<ValidationRejection> validate_semantic_completeness(
+        const CommandFlightRepresentation& cfr
+    );
+    
+    /**
+     * @brief FR-05: Validate aircraft state values
+     * @return Rejection if state invalid, nullopt if valid
+     */
+    std::optional<ValidationRejection> validate_aircraft_state(
+        const AircraftState& state
+    );
+    
+    /**
+     * @brief FR-06: Validate state freshness
+     * @return Rejection if state too old, nullopt if fresh enough
+     */
+    std::optional<ValidationRejection> validate_state_freshness(
+        const AircraftState& state
+    );
+    
+    /**
+     * @brief FR-07: Validate aircraft model contains required data
+     * @return Rejection if model incomplete, nullopt if valid
+     */
+    std::optional<ValidationRejection> validate_aircraft_model(
+        const CommandFlightRepresentation& cfr
+    );
+    
+    /**
+     * @brief FR-08: Validate environment model contains required data
+     * @return Rejection if environment invalid, nullopt if valid
+     */
+    std::optional<ValidationRejection> validate_environment(
+        const CommandFlightRepresentation& cfr
+    );
+    
+    // ========================================================================
+    // CORE VALIDATION LOGIC
+    // ========================================================================
+    
+    /**
+     * @brief FR-09..FR-24: Run simulation and constraint evaluation
+     * @return Rejection only if unrecoverable simulation failure
+     */
     std::optional<ValidationRejection> run_simulation_and_constraints(
         ValidationContext& context
     );
     
+    /**
+     * @brief FR-25..FR-30: Run iterative refinement loop
+     * @return Rejection if refinement exhausted or cycle detected, nullopt if success
+     */
     std::optional<ValidationRejection> run_refinement_loop(
         ValidationContext& context
     );
     
-    // Audit helpers
+    // ========================================================================
+    // AUDIT AND LOGGING
+    // ========================================================================
+    
+    /**
+     * @brief Log validation start
+     * @param cfr The CFR being validated
+     */
     void log_validation_start(const CommandFlightRepresentation& cfr);
+    
+    /**
+     * @brief Log validation decision
+     * @param context Validation context
+     * @param vmp VMP if approved (nullptr if rejected)
+     * @param rejection Rejection if rejected (nullptr if approved)
+     */
     void log_validation_decision(
-        const CommandFlightRepresentation& cfr,
+        const ValidationContext& context,
         const ValidatedMissionPlan* vmp,
         const ValidationRejection* rejection
     );

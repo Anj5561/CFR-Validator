@@ -4,8 +4,8 @@ According to PRD specification FINAL IMPLEMENTATION SPECIFICATION.
 
 **Status:** Production Implementation  
 **Layer:** 2  
-**Upstream:** Layer 1 — Semantic Command Interpretation  
-**Downstream:** Layer 3 — Guidance & Trajectory Generation
+**Upstream:** Layer 1 – Semantic Command Interpretation  
+**Downstream:** Layer 3 – Guidance & Trajectory Generation
 
 ## Purpose
 
@@ -50,7 +50,7 @@ If validation fails, Layer 2 produces a structured rejection with audit trail.
 OPERATOR
    │
    ▼
-┌─────────────────────────────┐
+┌─────────────────────────────────────────────────────────┐
 │ LAYER 1                     │
 │ Semantic Interpretation     │
 │                             │
@@ -61,7 +61,7 @@ OPERATOR
                │
                │ CFR
                ▼
-┌─────────────────────────────┐
+┌─────────────────────────────────────────────────────────┐
 │ LAYER 2                     │
 │                             │
 │ Input validation            │
